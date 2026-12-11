@@ -25,7 +25,7 @@ damage the poster, I'd have to do all that work again. So I did this instead.
 
 This script takes your birthday as an argument, and generates a .pdf file
 containing a life calendar annotated with your personal dates. (Document size
-is 29x40 inches, for best printing results)
+is 24x36 inches, for best printing results)
 
 Several additional features make navigation through the calendar a bit easier;
 

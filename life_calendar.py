@@ -5,9 +5,9 @@ import math
 
 import cairo
 
-# A1 standard international paper size
-DOC_WIDTH = 1683  # 594mm / 23 3/8 inches
-DOC_HEIGHT = 2383  # 841mm / 33 1/8 inches
+# 24x36 inches US paper size (fits Staples poster and engineering print stock)
+DOC_WIDTH = 1728  # 24 inches
+DOC_HEIGHT = 2592  # 36 inches
 
 OUTPUT_FILE = "life_calendar.pdf"
 
@@ -43,20 +43,13 @@ def get_weeks(year):
     return datetime.date(year, 12, 28).isocalendar().week
 
 
-def get_monday(date):
-    return date - datetime.timedelta(date.weekday())
-
-
 def shaded_fill(fill):
     return tuple(map(sum, zip(fill, DARKENED_COLOR_DELTA)))
 
 
 def draw_canvas(ctx):
     ctx.set_source_rgb(1, 1, 1)
-    # ctx.rectangle(0, 0, DOC_WIDTH, DOC_HEIGHT)
-    ctx.rectangle(
-        Y_MARGIN, Y_MARGIN, DOC_WIDTH - (2 * Y_MARGIN), DOC_HEIGHT - (2 * Y_MARGIN)
-    )
+    ctx.rectangle(0, 0, DOC_WIDTH, DOC_HEIGHT)
     ctx.fill()
 
 
@@ -142,12 +135,13 @@ def draw_year_numbers(ctx, box_size, pos_x, pos_y, life_expectancy, birthdate):
 
     for idx, year in enumerate(range(birthdate.year, birthdate.year + life_expectancy)):
         ctx.set_source_rgb(0, 0, 0)
-        w, h = get_text_size(ctx, f"{year} | {idx}")
-
         # Draw it in front of the current row
+        if idx % 5 != 0:
+            pos_y += box_size + BOX_MARGIN
+            continue
+        w, h = get_text_size(ctx, f"{year} | {idx}")
         ctx.move_to(pos_x - w - box_size, pos_y + ((box_size / 2) + (h / 2)))
-        if idx % 5 == 0:
-            ctx.show_text(f"{year} | {idx}")
+        ctx.show_text(f"{year} | {idx}")
         pos_y += box_size + BOX_MARGIN
 
 
@@ -156,9 +150,9 @@ def draw_row(ctx, box_size, pos_x, pos_y, birthdate, shade_until_date, first_row
     Draws a row of 52 squares, starting at pos_y
     """
     date = datetime.date(birthdate.year, 1, 1)
-    for week in range(1, get_weeks(birthdate.year) + 1):
+    birthday_week = birthdate.isocalendar().week
+    for week in range(1, min(get_weeks(birthdate.year), NUM_OF_WEEKS) + 1):
         fill = (1, 1, 1)
-        _year, birthday_week, _weekday = birthdate.isocalendar()
 
         if week == birthday_week:
             fill = BIRTHDAY_COLOR
@@ -166,7 +160,7 @@ def draw_row(ctx, box_size, pos_x, pos_y, birthdate, shade_until_date, first_row
         if date < shade_until_date:
             fill = shaded_fill(fill)
 
-        if (first_row and (week >= birthdate.isocalendar().week)) or (not first_row):
+        if (first_row and week >= birthday_week) or (not first_row):
             draw_box(ctx, pos_x, pos_y, box_size, fillcolor=fill)
 
         if week % 4 == 0:
@@ -181,11 +175,14 @@ def draw_grid(
     """
     Draws the whole grid of 52x(life_expectancy) squares
     """
-    # Draw the key for box colors
     birthdate_year = birthdate.year
     for idx, year in enumerate(range(birthdate_year, birthdate_year + life_expectancy)):
-        birthdate = datetime.date(year, birthdate.month, birthdate.day)
-        draw_row(ctx, box_size, pos_x, pos_y, birthdate, shade_until_date, idx == 0)
+        month, day = birthdate.month, birthdate.day
+        if month == 2 and day == 29:
+            # Feb 29 only exists in leap years; clamp to Feb 28 elsewhere
+            day = 28
+        row_date = datetime.date(year, month, day)
+        draw_row(ctx, box_size, pos_x, pos_y, row_date, shade_until_date, idx == 0)
         pos_y += box_size + BOX_MARGIN
 
 
@@ -224,6 +221,7 @@ def gen_calendar(
     draw_sidebar(ctx, sidebar, pos_x)
 
     ctx.show_page()
+    surface.finish()
 
 
 def generate_parser():
